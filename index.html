@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="vi" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ghép cặp Ankan – Hóa học 11</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <style>
+    body {
+      box-sizing: border-box;
+      font-family: 'Quicksand', sans-serif;
+    }
+    
+    .card {
+      width: 140px;
+      height: 140px;
+      cursor: grab;
+      user-select: none;
+      transition: all 0.3s ease;
+      touch-action: none;
+    }
+    
+    .card:active {
+      cursor: grabbing;
+    }
+    
+    .card.dragging {
+      opacity: 0.8;
+      transform: scale(1.05) rotate(2deg);
+      z-index: 1000;
+      box-shadow: 0 20px 40px rgba(236, 72, 153, 0.3);
+    }
+    
+    .card.selected {
+      border: 3px solid #ec4899;
+      box-shadow: 0 0 20px rgba(236, 72, 153, 0.4);
+      transform: scale(1.02);
+    }
+    
+    .card.matched {
+      background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+      border: 3px solid #10b981;
+      animation: matchPulse 0.5s ease;
+    }
+    
+    .card.wrong {
+      animation: shake 0.5s ease;
+    }
+    
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px) rotate(-2deg); }
+      40% { transform: translateX(8px) rotate(2deg); }
+      60% { transform: translateX(-6px) rotate(-1deg); }
+      80% { transform: translateX(6px) rotate(1deg); }
+    }
+    
+    @keyframes matchPulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.1); }
+      100% { transform: scale(1); }
+    }
+    
+    @keyframes fadeInUp {
+      from {
+        opacity: 0;
+        transform: translateY(20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    
+    .card-enter {
+      animation: fadeInUp 0.4s ease forwards;
+    }
+    
+    .checkmark {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 28px;
+      height: 28px;
+      background: #10b981;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: bold;
+      font-size: 16px;
+      animation: popIn 0.3s ease;
+    }
+    
+    @keyframes popIn {
+      0% { transform: scale(0); }
+      70% { transform: scale(1.2); }
+      100% { transform: scale(1); }
+    }
+    
+    .formula {
+      font-family: 'Times New Roman', serif;
+      font-size: 14px;
+      line-height: 1.4;
+    }
+    
+    .formula sub {
+      font-size: 11px;
+    }
+    
+    .btn-play {
+      background: linear-gradient(135deg, #ec4899 0%, #f472b6 100%);
+      transition: all 0.3s ease;
+    }
+    
+    .btn-play:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 30px rgba(236, 72, 153, 0.4);
+    }
+    
+    .confetti {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9999;
+    }
+    
+    @keyframes confettiFall {
+      0% {
+        transform: translateY(-10px) rotate(0deg);
+        opacity: 1;
+      }
+      100% {
+        transform: translateY(100vh) rotate(720deg);
+        opacity: 0;
+      }
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full bg-gradient-to-br from-pink-100 via-pink-50 to-rose-100 overflow-auto">
+  <div id="app" class="w-full min-h-full flex flex-col items-center py-8 px-4"><!-- Header -->
+   <div class="text-center mb-6">
+    <h1 id="game-title" class="text-3xl md:text-4xl font-bold text-pink-600 mb-2 drop-shadow-sm">Ghép cặp Ankan – Hóa học 11</h1>
+    <p class="text-pink-400 text-lg">Chọn 2 thẻ tương ứng để ghép cặp</p>
+   </div><!-- Score -->
+   <div class="mb-6 flex items-center gap-6">
+    <div class="bg-white/80 backdrop-blur px-6 py-3 rounded-2xl shadow-lg border border-pink-200"><span class="text-pink-500 font-semibold">Đã ghép: </span> <span id="score" class="text-2xl font-bold text-pink-600">0</span> <span class="text-pink-400">/5</span>
+    </div>
+   </div><!-- Game Board -->
+   <div id="game-board" class="flex flex-wrap justify-center gap-4 max-w-3xl mb-8"><!-- Cards will be generated here -->
+   </div><!-- Play Again Button --> <button id="play-again-btn" onclick="resetGame()" class="btn-play text-white font-bold py-4 px-10 rounded-full text-xl shadow-xl"> 🔄 Chơi lại </button> <!-- Win Message -->
+   <div id="win-message" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+    <div class="bg-white rounded-3xl p-8 text-center shadow-2xl transform animate-bounce">
+     <div class="text-6xl mb-4">
+      🎉
+     </div>
+     <h2 class="text-3xl font-bold text-pink-600 mb-2">Xuất sắc!</h2>
+     <p class="text-pink-400 mb-6">Bạn đã ghép đúng tất cả các cặp!</p><button onclick="hideWinMessage(); resetGame();" class="btn-play text-white font-bold py-3 px-8 rounded-full text-lg"> Chơi lại </button>
+    </div>
+   </div>
+  </div>
+  <script>
+    // Default config
+    const defaultConfig = {
+      game_title: 'Ghép cặp Ankan – Hóa học 11',
+      play_again_text: '🔄 Chơi lại',
+      primary_color: '#ec4899',
+      background_color: '#fdf2f8',
+      text_color: '#be185d',
+      card_color: '#ffffff',
+      accent_color: '#f9a8d4'
+    };
+
+    let config = { ...defaultConfig };
+
+    // Alkane data pairs
+    const alkanePairs = [
+      { formula: 'CH<sub>4</sub>', name: 'Metan', id: 1 },
+      { formula: 'CH<sub>3</sub>–CH<sub>3</sub>', name: 'Etan', id: 2 },
+      { formula: 'CH<sub>3</sub>–CH<sub>2</sub>–CH<sub>3</sub>', name: 'Propan', id: 3 },
+      { formula: 'CH<sub>3</sub>–CH<sub>2</sub>–CH<sub>2</sub>–CH<sub>3</sub>', name: 'Butan', id: 4 },
+      { formula: 'CH<sub>3</sub>–CH(CH<sub>3</sub>)–CH<sub>3</sub>', name: 'Isobutan<br><span class="text-xs text-pink-400">(2-metylpropan)</span>', id: 5 }
+    ];
+
+    let cards = [];
+    let selectedCard = null;
+    let matchedPairs = 0;
+    let isProcessing = false;
+
+    // Shuffle array
+    function shuffle(array) {
+      const newArray = [...array];
+      for (let i = newArray.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
+      }
+      return newArray;
+    }
+
+    // Create cards
+    function createCards() {
+      cards = [];
+      
+      // Create formula cards
+      alkanePairs.forEach(pair => {
+        cards.push({
+          type: 'formula',
+          content: pair.formula,
+          pairId: pair.id,
+          matched: false
+        });
+      });
+      
+      // Create name cards
+      alkanePairs.forEach(pair => {
+        cards.push({
+          type: 'name',
+          content: pair.name,
+          pairId: pair.id,
+          matched: false
+        });
+      });
+      
+      // Shuffle
+      cards = shuffle(cards);
+    }
+
+    // Render cards
+    function renderCards() {
+      const board = document.getElementById('game-board');
+      board.innerHTML = '';
+      
+      cards.forEach((card, index) => {
+        const cardEl = document.createElement('div');
+        cardEl.className = 'card bg-white rounded-2xl shadow-lg border-2 border-pink-200 flex items-center justify-center p-3 text-center card-enter relative';
+        cardEl.style.animationDelay = `${index * 0.05}s`;
+        cardEl.dataset.index = index;
+        
+        if (card.type === 'formula') {
+          cardEl.innerHTML = `<div class="formula text-pink-700 font-semibold">${card.content}</div>`;
+          cardEl.classList.add('bg-gradient-to-br', 'from-pink-50', 'to-white');
+        } else {
+          cardEl.innerHTML = `<div class="text-amber-700 font-bold text-lg">${card.content}</div>`;
+          cardEl.classList.add('bg-gradient-to-br', 'from-yellow-100', 'to-amber-50');
+        }
+        
+        cardEl.addEventListener('click', () => handleCardClick(index));
+        
+        if (card.matched) {
+          cardEl.classList.add('matched');
+          cardEl.innerHTML += '<div class="checkmark">✓</div>';
+        }
+        
+        board.appendChild(cardEl);
+      });
+    }
+
+    // Handle card click
+    function handleCardClick(index) {
+      if (isProcessing) return;
+      
+      const card = cards[index];
+      if (card.matched) return;
+      
+      const cardEl = document.querySelector(`[data-index="${index}"]`);
+      
+      if (selectedCard === null) {
+        // First card selected
+        selectedCard = index;
+        cardEl.classList.add('selected');
+      } else if (selectedCard === index) {
+        // Same card clicked - deselect
+        selectedCard = null;
+        cardEl.classList.remove('selected');
+      } else {
+        // Second card selected - check match
+        isProcessing = true;
+        const firstCard = cards[selectedCard];
+        const secondCard = cards[index];
+        const firstCardEl = document.querySelector(`[data-index="${selectedCard}"]`);
+        
+        cardEl.classList.add('selected');
+        
+        if (firstCard.pairId === secondCard.pairId && firstCard.type !== secondCard.type) {
+          // Match!
+          setTimeout(() => {
+            firstCard.matched = true;
+            secondCard.matched = true;
+            matchedPairs++;
+            
+            firstCardEl.classList.remove('selected');
+            firstCardEl.classList.add('matched');
+            firstCardEl.innerHTML += '<div class="checkmark">✓</div>';
+            
+            cardEl.classList.remove('selected');
+            cardEl.classList.add('matched');
+            cardEl.innerHTML += '<div class="checkmark">✓</div>';
+            
+            document.getElementById('score').textContent = matchedPairs;
+            
+            selectedCard = null;
+            isProcessing = false;
+            
+            if (matchedPairs === 5) {
+              setTimeout(() => {
+                showWinMessage();
+                createConfetti();
+              }, 500);
+            }
+          }, 300);
+        } else {
+          // No match
+          cardEl.classList.add('wrong');
+          firstCardEl.classList.add('wrong');
+          
+          setTimeout(() => {
+            cardEl.classList.remove('selected', 'wrong');
+            firstCardEl.classList.remove('selected', 'wrong');
+            selectedCard = null;
+            isProcessing = false;
+          }, 500);
+        }
+      }
+    }
+
+    // Show win message
+    function showWinMessage() {
+      document.getElementById('win-message').classList.remove('hidden');
+    }
+
+    // Hide win message
+    function hideWinMessage() {
+      document.getElementById('win-message').classList.add('hidden');
+    }
+
+    // Create confetti
+    function createConfetti() {
+      const colors = ['#ec4899', '#f472b6', '#fbbf24', '#34d399', '#60a5fa'];
+      
+      for (let i = 0; i < 50; i++) {
+        setTimeout(() => {
+          const confetti = document.createElement('div');
+          confetti.className = 'confetti';
+          confetti.style.left = Math.random() * 100 + 'vw';
+          confetti.style.top = '-10px';
+          confetti.style.width = '10px';
+          confetti.style.height = '10px';
+          confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+          confetti.style.borderRadius = Math.random() > 0.5 ? '50%' : '0';
+          confetti.style.animation = `confettiFall ${2 + Math.random() * 2}s ease forwards`;
+          
+          document.body.appendChild(confetti);
+          
+          setTimeout(() => confetti.remove(), 4000);
+        }, i * 30);
+      }
+    }
+
+    // Reset game
+    function resetGame() {
+      hideWinMessage();
+      selectedCard = null;
+      matchedPairs = 0;
+      isProcessing = false;
+      document.getElementById('score').textContent = '0';
+      createCards();
+      renderCards();
+    }
+
+    // Config change handler
+    async function onConfigChange(newConfig) {
+      config = { ...defaultConfig, ...newConfig };
+      
+      document.getElementById('game-title').textContent = config.game_title || defaultConfig.game_title;
+      document.getElementById('play-again-btn').textContent = config.play_again_text || defaultConfig.play_again_text;
+    }
+
+    // Map to capabilities
+    function mapToCapabilities(config) {
+      return {
+        recolorables: [],
+        borderables: [],
+        fontEditable: undefined,
+        fontSizeable: undefined
+      };
+    }
+
+    // Map to edit panel values
+    function mapToEditPanelValues(config) {
+      return new Map([
+        ['game_title', config.game_title || defaultConfig.game_title],
+        ['play_again_text', config.play_again_text || defaultConfig.play_again_text]
+      ]);
+    }
+
+    // Initialize
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange,
+        mapToCapabilities,
+        mapToEditPanelValues
+      });
+    }
+
+    createCards();
+    renderCards();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9c1bf41ac0dd04e8',t:'MTc2OTA1MjQyNS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
